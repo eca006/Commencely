@@ -11,7 +11,6 @@ Object.assign(files, {
   '/404': ['404.html', 'text/html'],
   '/404.js': ['404.js', 'text/javascript'],
   '/account-help': ['account-help.html', 'text/html'],
-  '/recovery.js': ['recovery.js', 'text/javascript'],
   '/sign-in': ['account.html', 'text/html'],
   '/sign-up': ['account.html', 'text/html'],
   '/account.js': ['account.js', 'text/javascript'],
