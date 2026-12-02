@@ -61,8 +61,10 @@ function showDirections(answers) {
     const button = document.createElement('button');
     button.type = 'button'; button.textContent = 'Find jobs in this direction';
     button.addEventListener('click', () => {
-      document.querySelector('#keywords').value = career.keyword;
-      autoStatus.textContent = `You chose ${career.title}. You can switch directions any time.`;
+      // Point the search at the matching Walton major rather than filling in a job title.
+      document.querySelector('#keywords').value = '';
+      majorFilter.value = career.major;
+      autoStatus.textContent = `You chose ${career.title}, so jobs are filtered to the ${getBusinessMajor(career.major)[0]} major. You can switch directions any time.`;
       form.requestSubmit();
       openJobs();
     });

@@ -1,7 +1,7 @@
 export const careers = [
-  { id: 'marketing', title: 'Marketing and communications', keyword: 'marketing coordinator', description: 'Explore work involving content, campaigns, and communicating ideas.' },
-  { id: 'sales', title: 'Sales and customer relationships', keyword: 'sales representative', description: 'Explore work involving customer conversations, product explanations, and relationships.' },
-  { id: 'operations', title: 'Business operations and coordination', keyword: 'operations coordinator', description: 'Explore work involving schedules, processes, and coordinating tasks.' }
+  { id: 'marketing', title: 'Marketing and communications', keyword: 'marketing coordinator', major: 'marketing', description: 'Explore work involving content, campaigns, and communicating ideas.' },
+  { id: 'sales', title: 'Sales and customer relationships', keyword: 'sales representative', major: 'marketing', description: 'Explore work involving customer conversations, product explanations, and relationships.' },
+  { id: 'operations', title: 'Business operations and coordination', keyword: 'operations coordinator', major: 'leadership', description: 'Explore work involving schedules, processes, and coordinating tasks.' }
 ];
 const reasons = {
   interest: { marketing: 'You enjoy creating content and promoting ideas.', sales: 'You enjoy talking with customers and building relationships.', operations: 'You enjoy organizing projects and improving processes.' },
