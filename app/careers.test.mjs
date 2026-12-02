@@ -15,3 +15,9 @@ test('ties retain equal scores and incomplete profiles are rejected', () => {
   assert.equal(validAnswers(null), false);
   assert.throws(() => recommend({ interest: 'marketing' }));
 });
+import { getBusinessMajor } from './public/business-majors.js';
+import { careers } from './public/careers.js';
+test('every quiz direction points to a real Walton business major', () => {
+  for (const career of careers) assert.ok(getBusinessMajor(career.major)?.[2], career.id);
+  assert.equal(careers.find(career => career.id === 'operations').major, 'leadership');
+});
