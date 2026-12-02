@@ -1,8 +1,10 @@
 {
   "site_url": "https://commencely.eca006.chatgpt.site",
-  "sites_source_commit": "e3de278fe9f11e709c02ecc0f27fa63fe10d7472",
-  "sites_version": 27,
+  "sites_source_commit": "23d9da103448193ef00f0350e95dfb3c7741f830",
+  "sites_version": 29,
   "source_directory": "app",
-  "verified_tests": 53,
-  "updated": "2026-11-20"
+  "verified_tests": 59,
+  "updated": "2026-12-02",
+  "github_source_commit": "1316a5096838659a703e4c4e0cdc9147614b5753",
+  "release_notes": "PR #5 fixes applied to the existing password-only Sites source; authenticator requirements from GitHub main were not deployed."
 }
