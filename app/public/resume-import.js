@@ -12,7 +12,7 @@ export async function readResumeText(file){
 }
 
 const bulletLine = /^[•●▪‣*–-]\s+/;
-const dateLine = /(?:January|February|March|April|May|June|July|August|September|October|November|December|Spring|Summer|Fall|Winter|Expected|Graduated|Present|Current|20\d{2})/i;
+const dateLine = /\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Spring|Summer|Fall|Winter|Expected|Graduated|Present|Current|20\d{2})\b/i;
 const degreeLine = /^(?:Master|Bachelor|Associate|Doctor|MBA|MABA|B\.?S\.?|B\.?A\.?|M\.?S\.?|M\.?A\.?|High School|Certificate)\b/i;
 
 function headingKey(line) {
@@ -25,16 +25,49 @@ function headingKey(line) {
   return null;
 }
 
+const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const fullMonths = value => value.replace(/\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\.?(?=\s+\d{4})/gi,
+  month => monthNames.find(name => name.toLowerCase().startsWith(month.replace('.', '').toLowerCase().slice(0, 3))));
+
+// "Title | May 2025 - Aug 2025" → { text: 'Title', dates: 'May 2025 - August 2025' }
+function splitDates(line) {
+  const parts = line.split(/\s+\|\s+/);
+  const last = parts.at(-1);
+  if (parts.length > 1 && last.length < 60 && dateLine.test(last)) return { text: parts.slice(0, -1).join(' | '), dates: fullMonths(last) };
+  return { text: line, dates: '' };
+}
+
+// "Brightline Logistics, Springfield, MO" → organization + location
+function splitLocation(text) {
+  const match = text.match(/^(.+?),\s*([\p{L} .'-]+,\s*[A-Z]{2})$/u);
+  return match ? { name: match[1], location: match[2] } : { name: text, location: '' };
+}
+
 function importEntries(lines, kind) {
   const entries = [];
   let current;
   let inBullets = false;
+  // Word files arrive without bullet characters, so plain task lines also count as an entry's body.
+  let inBody = false;
   const textField = kind === 'experience' ? 'tasks' : kind === 'projects' ? 'contribution' : 'notes';
   const titleField = kind === 'experience' ? 'role' : kind === 'projects' ? 'title' : 'qualification';
   function start(title = '') {
     current = { [titleField]: title, [textField]: '' };
     entries.push(current);
     inBullets = false;
+    inBody = false;
+  }
+  function setTitle(line) {
+    const { text, dates } = splitDates(line);
+    current[titleField] = text;
+    if (dates && !current.dates) current.dates = dates;
+  }
+  function setOrganization(line) {
+    const { text, dates } = splitDates(line);
+    const { name, location } = splitLocation(text);
+    current.organization = name;
+    if (location && !current.location) current.location = location;
+    if (dates && !current.dates) current.dates = dates;
   }
   function append(value, continuation = false) {
     current[textField] += (current[textField] ? continuation ? ' ' : '\n' : '') + value;
@@ -53,33 +86,44 @@ function importEntries(lines, kind) {
       }
       if (kind === 'experience' && current.role && !current.organization && !inBullets &&
           value.length < 100 && !/[.!?]$/.test(value)) {
-        current.organization = value;
+        setOrganization(value);
         continue;
       }
       append(value);
       inBullets = true;
       continue;
     }
-    const looksLikeTitle = line.length < 150 && !/[.!?]$/.test(line) &&
-      (/\|/.test(line) || dateLine.test(line) || /^[A-Z][^a-z]*$/.test(line) ||
-        /^(?:[A-Z][\w’'-]*)(?: (?:[A-Z][\w’'-]*|and|of|in|for|the|&|–|-)){1,9}$/.test(line));
+    const shortLine = line.length < 150 && !/[.!?]$/.test(line);
+    const titleShape = /\|/.test(line) || /^[A-Z][^a-z]*$/.test(line) ||
+      /^(?:[A-Z][\w’'-]*)(?: (?:[A-Z][\w’'-]*|and|of|in|for|the|&|–|-)){1,9}$/.test(line);
+    const looksLikeTitle = shortLine && (titleShape || dateLine.test(line));
     if (kind === 'education' && degreeLine.test(line)) {
-      if (current[titleField] || current[textField] || current.school) start(line);
-      else current[titleField] = line;
+      if (current[titleField] || current[textField]) start();
+      setTitle(line);
       inBullets = false;
     } else if (kind === 'education' && !inBullets && dateLine.test(line)) {
       current.dates = [current.dates, line].filter(Boolean).join(' · ');
     } else if (kind === 'education' && !inBullets && /university|college|school|institute/i.test(line)) {
-      current.school = [current.school, line].filter(Boolean).join(' · ');
+      const { name, location } = splitLocation(line);
+      current.school = [current.school, name].filter(Boolean).join(' · ');
+      if (location && !current.location) current.location = location;
     } else if (kind !== 'education' && looksLikeTitle) {
-      if (inBullets || !current[titleField]) {
-        if (inBullets) start(line);
-        else current[titleField] = line;
+      if (inBullets || (inBody && titleShape)) {
+        start();
+        setTitle(line);
+      } else if (!current[titleField] && !inBody) {
+        setTitle(line);
         inBullets = false;
-      } else if (kind === 'experience' && !current.organization) {
-        current.organization = line;
-      } else append(line);
-    } else append(line, inBullets);
+      } else if (kind === 'experience' && !current.organization && !inBody) {
+        setOrganization(line);
+      } else {
+        append(line);
+        inBody = true;
+      }
+    } else {
+      append(line, inBullets);
+      if (!inBullets) inBody = true;
+    }
   }
   return entries.filter(entry => Object.values(entry).some(Boolean));
 }
@@ -103,7 +147,7 @@ export function extractResumeHeader(text = '') {
       if (header.email) return value;
       header.email = value; return '';
     });
-    rest = rest.replace(/(?:\+?\d[\d ().-]{7,}\d)/g, value => {
+    rest = rest.replace(/(?:\+?\(?\d[\d ().-]{7,}\d)/g, value => {
       if (header.phone) return value;
       header.phone = value.trim(); return '';
     });
@@ -134,10 +178,12 @@ export function parseResumeText(text = '') {
     else if (field === 'summary') result[field] = lines.map(line => line.trim()).filter(Boolean).join(' ');
     else if (field === 'skills') {
       const skills = [];
+      // With bullets, unbulleted lines are wrapped text; without any (Word), each line is its own skill line.
+      const bulleted = lines.some(raw => bulletLine.test(raw.trim()));
       for (const raw of lines) {
         const line = raw.trim();
         if (!line) continue;
-        if (bulletLine.test(line) || !skills.length) skills.push(line.replace(bulletLine, ''));
+        if (bulletLine.test(line) || !skills.length || (!bulleted && !/^[a-z]/.test(line))) skills.push(line.replace(bulletLine, ''));
         else skills[skills.length - 1] += ' ' + line;
       }
       result[field] = skills.join('\n');
